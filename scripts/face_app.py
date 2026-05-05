@@ -26,7 +26,8 @@ print("Modelo y etiquetas cargados correctamente.")
 print(f"Identidades conocidas: {list(labels.values())}")
 
 # Parámetros de imagen
-IMG_WIDTH, IMG_HEIGHT = 150, 150
+IMG_WIDTH, IMG_HEIGHT = 160, 160
+from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 
 def recognize_faces():
     cap = cv2.VideoCapture(0)
@@ -58,8 +59,9 @@ def recognize_faces():
                 if face.size > 0:
                     face_rgb = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
                     face_resized = cv2.resize(face_rgb, (IMG_WIDTH, IMG_HEIGHT))
-                    face_normalized = face_resized / 255.0
-                    face_batch = np.expand_dims(face_normalized, axis=0)
+                    # Usar el preprocesamiento de MobileNetV2
+                    face_preprocessed = preprocess_input(face_resized.astype(np.float32))
+                    face_batch = np.expand_dims(face_preprocessed, axis=0)
 
                     # Predicción de identidad
                     preds = classifier.predict(face_batch, verbose=0)
