@@ -1,27 +1,109 @@
 # Reconocimiento Facial con Deep Learning
+Aplicación de detección y reconocimiento facial en tiempo real usando:
+- OpenCV DNN (SSD con modelo Caffe) para detectar caras.
+- TensorFlow/Keras (MobileNetV2 + capa de clasificación) para reconocer identidades.
 
-Este prototipo implementa un sistema unificado de detección y reconocimiento facial utilizando OpenCV (SSD) y TensorFlow/Keras (CNN).
+La app está pensada para ejecutarse en Windows con los `.bat` dentro de `app/`, usando el entorno virtual ubicado en `..\venv`.
 
-## Estructura del Proyecto
+## Estructura del proyecto
+```text
+app/
+├─ dataset/                     # Caras recortadas por clase/persona (entrada del entrenamiento)
+├─ models/
+│  ├─ deploy.prototxt           # Arquitectura SSD (detector de caras)
+│  ├─ res10_300x300_ssd_iter_140000.caffemodel
+│  ├─ face_classifier.h5        # Modelo entrenado de reconocimiento
+│  └─ labels.json               # Mapeo id_clase -> nombre
+├─ raw_images/                  # Imágenes originales por persona
+├─ scripts/
+│  ├─ data_collection.py        # Captura con webcam y guarda en raw_images/
+│  ├─ process_images.py         # Detecta/recorta caras de raw_images a dataset/
+│  ├─ train_model.py            # Entrena clasificador y genera .h5 + labels.json
+│  └─ face_app.py               # Reconocimiento en tiempo real con webcam
+├─ capture.bat                  # Ejecuta data_collection.py
+├─ process_raw.bat              # Ejecuta process_images.py
+├─ train.bat                    # Ejecuta train_model.py
+└─ face_app.bat                 # Ejecuta face_app.py
+```
 
-- `dataset/`: Contiene las caras ya detectadas y recortadas, organizadas por carpetas (clases). Es la fuente para el entrenamiento.
-- `raw_images/`: Carpeta para depositar fotos originales (completas). El script de procesamiento extraerá las caras de aquí.
-- `models/`: Almacena los archivos de arquitectura SSD (`.prototxt`), los pesos Caffe (`.caffemodel`), el modelo final entrenado (`.h5`) y las etiquetas de clase.
-- `scripts/`: Carpeta interna con la lógica en Python.
+## Requisitos e instalación
+## 1) Requisitos previos
+- Python 3.x instalado.
+- `pip` actualizado.
+- Webcam funcional.
+- Archivos del detector SSD en `app/models/`:
+  - `deploy.prototxt`
+  - `res10_300x300_ssd_iter_140000.caffemodel`
 
-## Flujo de Trabajo (Uso de los .bat)
+## 2) Crear el entorno virtual (una sola vez)
+Desde la carpeta raíz del proyecto (`deepLearning`):
+```powershell
+python -m venv venv
+.\venv\Scripts\activate
+python -m pip install --upgrade pip setuptools wheel
+pip install numpy opencv-python tensorflow
+```
+## 3) Comandos de instalación de paquetes necesarios
+Si ya tienes el entorno virtual creado, ejecuta:
+```powershell
+.\venv\Scripts\activate
+pip install --upgrade pip setuptools wheel
+pip install numpy opencv-python tensorflow
+```
 
-Para usar la aplicación, sigue este orden:
+Verificación rápida de dependencias:
+```powershell
+python -c "import cv2, numpy, tensorflow as tf; print('OK ->', cv2.__version__, numpy.__version__, tf.__version__)"
+```
 
-1. **`capture.bat`**: Abre la webcam para capturar fotos de una nueva persona en tiempo real. Guarda las caras detectadas directamente en `raw_images/`.
-2. **`process_raw.bat`**: Si has añadido fotos manualmente a `raw_images/` (por ejemplo, descargadas de internet), ejecuta este archivo. Escaneará las fotos, detectará las caras y las guardará recortadas en `dataset/`.
-3. **`train.bat`**: Toma todas las caras de `dataset/`, aplica Data Augmentation y entrena la Red Neuronal Convolucional (CNN). Al finalizar, genera el archivo `models/face_classifier.h5`.
+## 4) Verificar la ruta esperada por los `.bat`
+Los `.bat` llaman explícitamente a:
+`..\venv\Scripts\python.exe`
 
-## Requisitos
-- Python 3.x
-- OpenCV (`cv2`)
-- TensorFlow / Keras
-- NumPy
+Por eso deben ejecutarse desde la carpeta `app/` y el entorno virtual debe existir en la carpeta padre (`deepLearning/venv`).
 
----
-*Nota: Este proyecto está diseñado para ser modular y escalable hacia su integración con ROS2 en sistemas robóticos.*
+## Flujo de trabajo completo
+Nota: en este proyecto el archivo es `process_raw.bat` (si te refieres a `raw_image.bat`, corresponde a este paso de procesado de imágenes raw).
+
+## Opción A (flujo recomendado con imágenes ya incluidas en el repo)
+1. Ejecuta `process_raw.bat`
+   - Recorre `raw_images/`.
+   - Detecta y recorta caras.
+   - Guarda resultados en `dataset/<persona>/`.
+2. Ejecuta `train.bat`
+   - Entrena el clasificador con Data Augmentation.
+   - Genera/actualiza:
+     - `models/face_classifier.h5`
+     - `models/labels.json`
+3. Ejecuta `face_app.bat`
+   - Carga detector SSD + clasificador entrenado.
+   - Abre la webcam y muestra nombre + probabilidad por rostro detectado.
+## Opción B (extra opcional: capturar nuevas personas con webcam)
+Si quieres ampliar el dataset con nuevas caras, usa este flujo extra:
+1. Ejecuta `capture.bat`
+   - Pide el nombre de la persona.
+   - Abre la webcam y guarda caras en `raw_images/<persona>/`.
+2. Ejecuta `process_raw.bat`
+3. Ejecuta `train.bat`
+4. Ejecuta `face_app.bat`
+
+## Qué hace cada `.bat`
+- `capture.bat` (opcional/extra) → `scripts/data_collection.py`
+- `process_raw.bat` → `scripts/process_images.py`
+- `train.bat` → `scripts/train_model.py`
+- `face_app.bat` → `scripts/face_app.py`
+
+## Salidas importantes
+- `dataset/<persona>/...`: caras listas para entrenamiento.
+- `models/face_classifier.h5`: modelo de reconocimiento.
+- `models/labels.json`: etiquetas usadas al predecir.
+
+## Problemas comunes
+- Error de Python no encontrado:
+  - Confirma que existe `..\venv\Scripts\python.exe` relativo a `app/`.
+- Error al cargar modelos SSD:
+  - Verifica `deploy.prototxt` y `res10_300x300_ssd_iter_140000.caffemodel` en `models/`.
+- `face_app.bat` falla por modelo inexistente:
+  - Ejecuta antes `train.bat` para generar `face_classifier.h5` y `labels.json`.
+- Cámara no abre:
+  - Cierra otras apps que estén usando la webcam y revisa permisos del sistema.
